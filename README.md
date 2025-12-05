@@ -160,11 +160,13 @@ You may wish to use [VB-CABLE](https://vb-audio.com/Cable/) to route audio from 
 *(GUI and audio chunking logic are modified from [RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI), thanks for their brilliant implementation!)*
 
 ## Training🏋️
-Fine-tuning on custom data allow the model to clone someone's voice more accurately. It will largely improve speaker similarity on particular speakers, but may slightly increase WER.  
+Fine-tuning on custom data allows the model to clone someone's voice more accurately. It will largely improve speaker similarity on particular speakers, but may slightly increase WER.  
 A Colab Tutorial is here for you to follow: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1R1BJTqMsTXZzYAVx3j1BiemFXog9pbQG?usp=sharing)
+For a more detailed tutorial on fine-tuning various model types, please refer to [TRAINING_TUTORIAL.md](TRAINING_TUTORIAL.md).
+
 1. Prepare your own dataset. It has to satisfy the following:
     - File structure does not matter
-    - Each audio file should range from 1 to 30 seconds, otherwise will be ignored
+    - Each audio file should range from 1 to 30 seconds, otherwise will be ignored. If your audio files are longer, consider using a utility script like `process_audio_dataset.py` (found in this repository) to slice them into shorter segments.
     - All audio files should be in on of the following formats: `.wav` `.flac` `.mp3` `.m4a` `.opus` `.ogg`
     - Speaker label is not required, but make sure that each speaker has at least 1 utterance
     - Of course, the more data you have, the better the model will perform
@@ -188,9 +190,9 @@ python train.py
 ```
 where:
 - `config` is the path to the model config, choose one of the above for fine-tuning or create your own for training from scratch
-- `dataset-dir` is the path to the dataset directory, which should be a folder containing all the audio files
+- `dataset-dir` is the path to the dataset directory, which should be a folder containing all the audio files (or processed segments)
 - `run-name` is the name of the run, which will be used to save the model checkpoints and logs
-- `batch-size` is the batch size for training, choose depends on your GPU memory.
+- `batch-size` is the batch size for training, choose depends on your GPU memory. For GPUs with limited VRAM (e.g., 8GB), a `batch-size` of 1 or 2 might be necessary.
 - `max-steps` is the maximum number of steps to train, choose depends on your dataset size and training time
 - `max-epochs` is the maximum number of epochs to train, choose depends on your dataset size and training time
 - `save-every` is the number of steps to save the model checkpoint
@@ -208,6 +210,36 @@ accelerate launch train_v2.py
 --num-workers 0
 --train-cfm
 ```
+
+## Advanced Fine-tuning: Starting from a Custom Pre-trained Checkpoint
+
+You can initialize your training from a specific pre-trained model checkpoint (e.g., a community-contributed model on Hugging Face) using the `--pretrained-ckpt` argument.
+
+1.  **Download Checkpoint and Config:**
+    First, download the `.pth` checkpoint file and its corresponding `.yml` configuration file.
+    Example for `seed-star-v1.5` model:
+    ```bash
+    huggingface-cli download WeirdhostRnD/seed-star-v1.5 DiT_epoch_00002_step_15000_star15.pth --local-dir ./custom_model --repo-type model
+    huggingface-cli download WeirdhostRnD/seed-star-v1.5 config_dit_mel_seed_uvit_whisper_base_f0_44k.yml --local-dir ./custom_model --repo-type model
+    ```
+    (Ensure `huggingface_hub` is installed via `pip install -U huggingface_hub`.)
+
+2.  **Run Training with Custom Checkpoint:**
+    Use the paths to your downloaded files with the `--pretrained-ckpt` and `--config` arguments.
+    ```bash
+    export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True # Recommended for GPUs with limited VRAM
+    python train.py \
+      --config ./custom_model/config_dit_mel_seed_uvit_whisper_base_f0_44k.yml \
+      --pretrained-ckpt ./custom_model/DiT_epoch_00002_step_15000_star15.pth \
+      --dataset-dir <path-to-your-processed-dataset> \
+      --run-name my_custom_finetune \
+      --batch-size 1 \
+      --max-steps 2000 \
+      --max-epochs 1000 \
+      --save-every 100 \
+      --num-workers 2
+    ```
+    Adjust `batch-size`, `max-steps`, `max-epochs`, and `run-name` as needed.
 
 4. If training accidentially stops, you can resume training by running the same command again, the training will continue from the last checkpoint. (Make sure `run-name` and `config` arguments are the same so that latest checkpoint can be found)
 

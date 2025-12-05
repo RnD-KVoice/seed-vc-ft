@@ -1,4 +1,9 @@
 # general things to ignore
+downloaded_audio/
+custom_model/
+processed_dataset/
+test_results/
+
 .DS_Store
 build/
 build_contrib/
